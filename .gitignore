@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+.ctf-ai.yaml
+*.egg-info/
+dist/
+build/
+.ctf-ai-history

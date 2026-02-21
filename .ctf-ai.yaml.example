@@ -1,0 +1,7 @@
+# ctf-ai config — copy to ~/.ctf-ai.yaml or ./.ctf-ai.yaml
+backend: ollama
+model: llama3.2
+openai_api_key: ""
+anthropic_api_key: ""
+auto_confirm_tools: false
+max_context_messages: 50
