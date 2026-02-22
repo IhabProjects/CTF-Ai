@@ -1,11 +1,36 @@
 """Agent loop: think → tool call → observe → repeat until final text."""
 import json
+import re
 from typing import Any, Callable
 
 from ctf_ai.config import get_config
 from ctf_ai.llm import SYSTEM_PROMPT, chat
 from ctf_ai.memory import trim_messages
 from ctf_ai.tools import get_tool_definitions, run_tool
+
+# Keywords that suggest the user wants to analyze a file/challenge (enable tools).
+_ANALYSIS_KEYWORDS = re.compile(
+    r"\b(analyze|analyse|checksec|decode|strings|binwalk|exiftool|entropy|steg|file_info|"
+    r"hash_identify|run_shell|inspect|open\s+\./|check\s+\./|look\s+at\s+\./)\b",
+    re.IGNORECASE,
+)
+# Path-like: unix path or Windows path.
+_PATH_LIKE = re.compile(r"(\./|/[\w.-]|[\w]:\\)")
+
+
+def should_use_tools(last_user_content: str) -> bool:
+    """
+    Quick router: use tools only when the message looks like analysis (path or analysis keywords).
+    Conversational messages get a single text reply with no tools (faster, no tool errors).
+    """
+    if not last_user_content or not last_user_content.strip():
+        return False
+    text = last_user_content.strip()
+    if _PATH_LIKE.search(text):
+        return True
+    if _ANALYSIS_KEYWORDS.search(text):
+        return True
+    return False
 
 
 def _get_message(response: Any) -> Any:
@@ -69,12 +94,17 @@ def run_loop(
     - initial_messages: must start with system (or we prepend SYSTEM_PROMPT) and may include user/assistant.
     - on_tool_start(name), on_tool_end(name, result): optional UI callbacks.
     - shell_confirm(cmd): when run_shell is requested and auto_confirm is false, call this; if False, skip and use "User declined."
+    - Tools are only enabled when the last user message looks like analysis (path or keywords); otherwise one text reply (no tools).
     """
     config = get_config()
-    tools = get_tool_definitions()
     messages = list(initial_messages)
     if not any(m.get("role") == "system" for m in messages):
         messages.insert(0, {"role": "system", "content": SYSTEM_PROMPT})
+
+    last_user = next((m for m in reversed(messages) if m.get("role") == "user"), None)
+    last_content = (last_user or {}).get("content") or ""
+    use_tools = should_use_tools(last_content)
+    tools = get_tool_definitions() if use_tools else None
 
     while True:
         messages = trim_messages(messages, config.max_context_messages)

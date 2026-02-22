@@ -10,30 +10,34 @@
 
 ## Workflow
 
-The agent is a single-threaded loop: each turn it either calls the LLM and runs tools (when you're analyzing a file/challenge) or answers in text (when you're chatting). Tools are only used when you provide a file path or ask to analyze something concrete.
+Two-mode routing so chat is fast and tool-heavy analysis only runs when needed:
+
+1. **Router** (no extra LLM): the last user message is checked. If it contains a file path (e.g. `./binary`, `/path/to/file`) or analysis keywords (`analyze`, `checksec`, `decode`, `strings`, etc.), **tools are enabled**. Otherwise **tools are off** and the model returns a single text reply.
+2. **With tools**: same as before — LLM can call tools, we run them, append results, loop until the model responds with text.
+3. **Without tools**: one LLM call, text only — no tool calls, no missing-binaries errors, quick reply.
 
 ```mermaid
 flowchart TB
-  subgraph loop [Agent loop]
-    UserInput[User input]
-    Messages[Messages + system prompt]
-    LLM[LLM completion]
-    HasTools{Has tool_calls?}
-    RunTools[Run tools, append results]
-    TextReply[Return text reply]
-    UserInput --> Messages
-    Messages --> LLM
-    LLM --> HasTools
-    HasTools -->|Yes| RunTools
-    RunTools --> Messages
-    HasTools -->|No| TextReply
-  end
-  TextReply --> Show[Show reply, prompt for next input]
-  Show --> UserInput
+  UserInput[User input]
+  Router{Path or analysis keywords?}
+  WithTools[LLM with tools]
+  NoTools[LLM text only]
+  HasCalls{Has tool_calls?}
+  RunTools[Run tools, append results]
+  TextOut[Text reply to user]
+  UserInput --> Router
+  Router -->|Yes| WithTools
+  Router -->|No| NoTools
+  NoTools --> TextOut
+  WithTools --> HasCalls
+  HasCalls -->|Yes| RunTools
+  RunTools --> WithTools
+  HasCalls -->|No| TextOut
+  TextOut --> UserInput
 ```
 
-- **Conversational** (e.g. "Who are you?", "What can you do?"): no tools; the model replies in plain text.
-- **Analysis** (e.g. "Analyze ./binary", or you started with `ctf-ai ./file`): the model calls `file_info`, `checksec`, `strings_analysis`, etc., then explains and hints.
+- **Chat** ("Who are you?", "so you are?"): router sees no path/keywords → **no tools** → one fast text reply.
+- **Analysis** ("analyze ./binary", "run checksec on ./pwn"): router enables tools → model can call `file_info`, `checksec`, etc.
 
 ## Install
 
