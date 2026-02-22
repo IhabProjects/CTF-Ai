@@ -11,34 +11,47 @@ from typing import Any
 
 # ---- First 3 tools: implementations ----
 
+def _hex_dump(data: bytes, max_bytes: int = 32) -> str:
+    """First max_bytes as hex (xxd-style), using pure Python so xxd is optional."""
+    chunk = data[:max_bytes]
+    if not chunk:
+        return "(empty)"
+    return binascii.hexlify(chunk).decode("ascii")
+
+
 def file_info(path: str) -> str:
-    """Run file, xxd first 32 bytes, and report file size. Returns combined output or ERROR string."""
+    """Run file, first 32 bytes hex, and file size. Works without xxd (uses Python fallback)."""
     try:
         path_obj = Path(path).resolve()
         if not path_obj.is_file():
             return f"ERROR: not a file or not found: {path}"
         size = path_obj.stat().st_size
         out_parts = []
-        # file
-        r = subprocess.run(
-            ["file", "--", path],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        out_parts.append(r.stdout.strip() or r.stderr.strip() or "(no output)")
-        # xxd first 32 bytes
-        r2 = subprocess.run(
-            ["xxd", "-l", "32", "--", path],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        out_parts.append(r2.stdout.strip() or r2.stderr.strip() or "(no output)")
+        # file type
+        try:
+            r = subprocess.run(
+                ["file", "--", path],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            out_parts.append(r.stdout.strip() or r.stderr.strip() or "(no output)")
+        except FileNotFoundError:
+            out_parts.append("(file command not installed)")
+        # first 32 bytes: xxd if available, else Python hex
+        try:
+            r2 = subprocess.run(
+                ["xxd", "-l", "32", "--", path],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            out_parts.append(r2.stdout.strip() or r2.stderr.strip() or "(no output)")
+        except FileNotFoundError:
+            data = path_obj.read_bytes()
+            out_parts.append("First 32 bytes (hex): " + _hex_dump(data))
         out_parts.append(f"Size: {size} bytes")
         return "\n".join(out_parts)
-    except FileNotFoundError as e:
-        return f"ERROR: command not found: {e.filename}"
     except subprocess.TimeoutExpired:
         return "ERROR: command timed out"
     except Exception as e:
@@ -305,7 +318,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "file_info",
-            "description": "Get file type (file), first 32 bytes hex dump (xxd), and file size for a given path.",
+            "description": "Get file type, first 32 bytes hex, and size. Call only when the user gave a real file path to analyze (e.g. ./challenge). Do not call for greetings or identity questions.",
             "parameters": {
                 "type": "object",
                 "properties": {

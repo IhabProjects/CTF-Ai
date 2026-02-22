@@ -8,6 +8,33 @@
 - **LiteLLM**: use Ollama, OpenAI, or Anthropic with one config.
 - **No LangChain/LlamaIndex**: ~50 lines of loop, full control.
 
+## Workflow
+
+The agent is a single-threaded loop: each turn it either calls the LLM and runs tools (when you're analyzing a file/challenge) or answers in text (when you're chatting). Tools are only used when you provide a file path or ask to analyze something concrete.
+
+```mermaid
+flowchart TB
+  subgraph loop [Agent loop]
+    UserInput[User input]
+    Messages[Messages + system prompt]
+    LLM[LLM completion]
+    HasTools{Has tool_calls?}
+    RunTools[Run tools, append results]
+    TextReply[Return text reply]
+    UserInput --> Messages
+    Messages --> LLM
+    LLM --> HasTools
+    HasTools -->|Yes| RunTools
+    RunTools --> Messages
+    HasTools -->|No| TextReply
+  end
+  TextReply --> Show[Show reply, prompt for next input]
+  Show --> UserInput
+```
+
+- **Conversational** (e.g. "Who are you?", "What can you do?"): no tools; the model replies in plain text.
+- **Analysis** (e.g. "Analyze ./binary", or you started with `ctf-ai ./file`): the model calls `file_info`, `checksec`, `strings_analysis`, etc., then explains and hints.
+
 ## Install
 
 **Requires Python 3.11+.** From the project root:
@@ -96,7 +123,7 @@ Default is **Ollama**. If you see **"Connection refused"**:
 
 | Tool | Description |
 |------|-------------|
-| `file_info` | file type, xxd first 32 bytes, size |
+| `file_info` | file type, first 32 bytes hex, size (works without xxd) |
 | `strings_analysis` | strings -n 8, filter URLs/flag-like |
 | `entropy_check` | byte entropy (encryption/packing hint) |
 | `checksec` | NX, canary, PIE, RELRO |
