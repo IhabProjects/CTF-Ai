@@ -20,9 +20,20 @@ def print_user_message(text: str) -> None:
 
 def print_ai_message(text: str) -> None:
     """Render AI response as markdown in a cyan-bordered panel."""
-    if not text.strip():
+    raw = text.strip()
+    if not raw:
+        console.print(Panel("[dim](Model returned no text. Try rephrasing or ask something CTF-related.)[/]", border_style="cyan", title="AI"))
+        return
+    # If model returned raw JSON (e.g. tool-call-like), show a friendly fallback
+    if raw.startswith("{") and raw.endswith("}") and ("parameters" in raw or '"name"' in raw):
+        console.print(Panel("[dim](Got a technical response instead of plain text. Try asking in words, e.g. 'What can you do?' or 'Analyze this file: ./binary')[/]", border_style="cyan", title="AI"))
         return
     console.print(Panel(Markdown(text), border_style="cyan", title="AI"))
+
+
+def print_thinking() -> None:
+    """Show a brief 'Thinking...' so the user knows the model is working."""
+    console.print("[dim]Thinking...[/]")
 
 
 def print_tool_start(name: str) -> None:

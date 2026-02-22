@@ -1,5 +1,4 @@
 """Typer CLI entrypoint for ctf-ai."""
-import sys
 from pathlib import Path
 
 import typer
@@ -12,6 +11,7 @@ from ctf_ai.llm import SYSTEM_PROMPT
 from ctf_ai.renderer import (
     print_ai_message,
     print_banner,
+    print_thinking,
     print_tool_end,
     print_tool_start,
     prompt_shell_confirm,
@@ -27,16 +27,39 @@ app = typer.Typer(
 HISTORY_PATH = Path.home() / ".ctf-ai-history"
 
 
-def _repl(messages: list[dict]) -> list[dict]:
+def _repl(messages: list[dict], config) -> list[dict]:
     """Single turn: run agent, print response, prompt for input, return updated messages."""
-    text, messages = run_loop(
-        messages,
-        on_tool_start=print_tool_start,
-        on_tool_end=print_tool_end,
-        shell_confirm=prompt_shell_confirm,
-    )
-    print_ai_message(text)
-    return messages
+    try:
+        print_thinking()
+        text, messages = run_loop(
+            messages,
+            on_tool_start=print_tool_start,
+            on_tool_end=print_tool_end,
+            shell_confirm=prompt_shell_confirm,
+        )
+        print_ai_message(text)
+        return messages
+    except Exception as e:
+        err = str(e).lower()
+        name = type(e).__name__.lower()
+        if "connection refused" in err or "apiconnectionerror" in name:
+            hint = "Start Ollama with: ollama serve"
+            if config.backend != "ollama":
+                hint = "Check your API key and network."
+            typer.echo(
+                f"Cannot reach {config.backend} (connection refused).\n"
+                f"  {hint}\n"
+                f"  Or use another backend: --backend openai or --backend anthropic",
+                err=True,
+            )
+        elif "timeout" in err or "timeout" in name:
+            typer.echo(
+                "Request timed out (120s). Try again or use a smaller/faster model, e.g. llama3.2:1b.",
+                err=True,
+            )
+        else:
+            typer.echo(f"Error: {e}", err=True)
+        return messages
 
 
 def _list_tools() -> None:
@@ -79,7 +102,7 @@ def main(
             "role": "user",
             "content": f"Analyze this file: {path}. Run file_info, strings_analysis, and checksec on it.",
         })
-        messages = _repl(messages)
+        messages = _repl(messages, config)
 
     while True:
         try:
@@ -102,7 +125,7 @@ def main(
             continue
 
         messages.append({"role": "user", "content": user_input})
-        messages = _repl(messages)
+        messages = _repl(messages, config)
 
 
 if __name__ == "__main__":

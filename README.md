@@ -10,18 +10,51 @@
 
 ## Install
 
+**Requires Python 3.11+.** From the project root:
+
 ```bash
-# From source
-git clone https://github.com/your-org/ctf-ai && cd ctf-ai
+# Option A: with uv (if installed)
 uv sync && uv run ctf-ai --help
-# or: pip install -e . && ctf-ai --help
+
+# Option B: with pip (use the module if the pip command isn't on your PATH)
+python3 -m pip install -e .
+python3 -m ctf_ai.cli --help
+# or, if the script is on your PATH after install:
+ctf-ai --help
 ```
 
+If `pip` / `uv` aren't on your PATH, use the same Python you run scripts with:
+
+```bash
+python3 -m pip install -e .   # or: python -m pip install -e .
+python3 -m ctf_ai.cli --help  # run as a module
+```
+
+## First-time setup (free model with Ollama)
+
+To use the default free local model, install Ollama and pull `llama3.2` in one go:
+
+```bash
+# From project root (Linux/macOS). Needs: curl (Linux), optional sudo for system service.
+bash scripts/setup-ollama.sh
+```
+
+This will:
+
+1. Install Ollama if it’s not in your PATH (Linux: official install script; macOS: `brew install ollama` if Homebrew is installed).
+2. Ask you to start Ollama if it’s not running (`ollama serve` or `sudo systemctl start ollama` on Linux).
+3. Pull the default model (e.g. `llama3.2`; overridable with `scripts/setup-ollama.sh <model>`).
+
+Then run `python3 -m ctf_ai.cli` (or `ctf-ai`).
+
 ## Quick start
+
+Use `ctf-ai` if it's on your PATH after install; otherwise use `python3 -m ctf_ai.cli`:
 
 ```bash
 # Start a session (uses Ollama by default)
 ctf-ai
+# or: python3 -m ctf_ai.cli
 
 # Analyze a binary: auto-runs file_info, strings_analysis, checksec
 ctf-ai ./challenge_binary
@@ -50,6 +83,14 @@ max_context_messages: 50
 ```
 
 Env overrides: `CTF_AI_BACKEND`, `CTF_AI_MODEL`, `CTF_AI_OPENAI_API_KEY`, etc.
+
+## Backend (Ollama / OpenAI / Anthropic)
+
+Default is **Ollama**. If you see **"Connection refused"**:
+
+- Run **`bash scripts/setup-ollama.sh`** to install Ollama and pull a free model (see above).
+- Or start the server manually: `ollama serve` and `ollama pull llama3.2`.
+- Or use another backend: `ctf-ai --backend openai` (set `OPENAI_API_KEY` or in config) or `--backend anthropic`.
 
 ## Tools
 
