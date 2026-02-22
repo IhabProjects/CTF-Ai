@@ -144,6 +144,11 @@ In-session: `!tools` lists tools, `!reset` clears history.
 
 PRs welcome. Open an issue or draft PR to discuss.
 
+## Pushing and publishing
+
+- **GitHub**: Add your remote and push: `git remote add origin https://github.com/IhabProjects/CTF-Ai.git` then `git push -u origin main`. If the upstream is gone, `git branch --unset-upstream` then push again.
+- **PyPI** (optional): Install build: `python3 -m pip install build`. Then `python3 -m build` and `python3 -m pip install twine && twine upload dist/*`. Use a PyPI account and token.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
